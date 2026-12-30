@@ -64,8 +64,28 @@ test('没读到存档之前不写，读到之后合并再写，两次间隔不�
   assert.equal(cloud.written.length, 2);
 });
 
+test('上一次还没写完时又有新成绩，写完后会接着写', async () => {
+  let finish;
+  let value = 1;
+  const written = [];
+  const later = [];
+  let now = 0;
+  const api = { loadArchive: async () => ({ ok: true, code: 0, exist: false, archive: null }), saveArchive: (text) => new Promise((r) => (written.push(text), (finish = () => r({ ok: true, code: 0 })))) };
+  const save = createSave({ read: () => value, write() {} }, api, { now: () => now, later: (fn) => later.push(fn) });
+  await save.load();
+  save.changed();
+  value = 2;
+  save.changed();
+  finish();
+  await flushed();
+  now += 4000;
+  later.splice(0).forEach((fn) => fn());
+  assert.deepEqual(written, ['1', '2']);
+});
+
 test('裁字时去掉注释，但保留字符串里的斜杠', () => {
   const got = stripComments("const a = '甲//乙'; // 丙\n/* 丁 */ const b = `戊`;");
   assert.ok(got.includes('甲//乙') && got.includes('戊'));
   assert.ok(!got.includes('丙') && !got.includes('丁'));
+  assert.ok(stripComments("const r = /https?:\\/\\//; say('己');").includes('己'), '正则里的 // 不是注释');
 });

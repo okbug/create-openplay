@@ -61,6 +61,9 @@ export function choose(s, i, scene) {
   return 'good';
 }
 
+/** 从信息流进详情页：停住的接着演，已经看完结局的从头再来。 */
 export function enter(s, scene) {
-  if (scene === 'detail' && s.phase === 'gate') Object.assign(s, { phase: 'talk', since: 0 });
+  if (scene !== 'detail') return;
+  if (s.phase === 'gate') Object.assign(s, { phase: 'talk', since: 0 });
+  else if (s.phase === 'end') Object.assign(s, create());
 }

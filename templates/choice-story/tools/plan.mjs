@@ -13,7 +13,9 @@ export const moments = [
   { name: '试玩到头', scene: 'feed', setup: () => reset(at('honest', 0, { phase: 'gate' })) },
   { name: '最长的台词', scene: 'detail', setup: () => reset(at('honest', 1)) },
   { name: '选项', scene: 'detail', setup: () => reset(at('lie', 1, { phase: 'choose' })) },
-  { name: '结局', scene: 'detail', setup: () => reset(at('last', 0, { phase: 'end', warm: 3 })) },
+  // 进详情页会重开已经结束的一局，所以结局画面在进场之后再摆
+  { name: '结局', scene: 'detail', setup: () => reset(), after: () => reset(at('last', 0, { phase: 'end', warm: 3 })) },
+  { name: '结局后退回来', scene: 'feed', setup: () => reset(at('last', 0, { phase: 'end', warm: 0 })) },
 ];
 
 const say = (scene, note) => ({ scene, tap: 'next', watch: 'talk', change: 0.03, note });

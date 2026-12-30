@@ -47,10 +47,18 @@ export function createStage(scene) {
     return { top, action, roomTop, roomBottom, width, spots };
   }
 
+  function finish() {
+    if (game.phase === 'end' && (best === null || game.misses < best)) {
+      best = game.misses;
+      host.save();
+    }
+  }
+
   return {
     enter(next) {
       host = next;
       enter(game, scene);
+      finish();
     },
     leave() {},
 
@@ -78,10 +86,7 @@ export function createStage(scene) {
         play('tap');
       } else if (id === 'next') {
         play(advance(game));
-        if (game.phase === 'end' && (best === null || game.misses < best)) {
-          best = game.misses;
-          host.save();
-        }
+        finish();
       } else {
         play(search(game, id));
         host.vibrate();
@@ -119,7 +124,7 @@ export function createStage(scene) {
           { value: say.detail, size: 28, color: '#6b5a49' },
           { value: say.invite, size: 34, color: INK },
         ]);
-        button(c, L.action, say.action, { held: held === 'again' });
+        button(c, L.action, say.action, { held: held === 'again' || held === 'enter' });
         return;
       }
 

@@ -21,7 +21,7 @@ function ffmpeg(args) {
   if (got.status) throw new Error(`FFmpeg 出错：${got.stderr}`);
   return got.stdout;
 }
-ffmpeg(['-version']);
+if (!framesOnly) ffmpeg(['-version']);
 
 // 固定随机数并记下每次放音效的时刻，同一份代码每次渲染结果都一样
 let seed = 20240607;
@@ -61,7 +61,7 @@ fs.mkdirSync(out, { recursive: true });
 
 // 字幕单独裁一份字体。作品包里的字体只含作品用到的字，拿来写字幕会缺字
 const captions = [...script.captions.map((c) => c.text), script.outro.title, script.outro.line].join('');
-const chars = new Map([...new Set(captions)].filter((ch) => ch.trim()).map((ch) => [ch, 'promo/script.mjs']));
+const chars = new Map([...new Set(`${captions} `)].map((ch) => [ch, 'promo/script.mjs']));
 for (const [id, family] of [['sans', 'PromoSans'], ['serif', 'PromoSerif']]) GlobalFonts.register(await cutFont(id, chars), family);
 
 const canvas = createCanvas(W, H);

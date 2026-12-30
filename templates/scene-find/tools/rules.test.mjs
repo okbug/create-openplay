@@ -52,3 +52,15 @@ test('信息流找到第一样后，进详情页直接去第二间；没找到�
   assert.equal(s.room, 1);
   assert.equal(s.phase, 'look');
 });
+
+test('退回信息流把剩下的找完也行，再进来是新的一局', () => {
+  const s = Object.assign(create(), { room: ROOMS.length - 1 });
+  search(s, ROOMS.at(-1).answer);
+  assert.ok(words(s, 'feed').action);
+  enter(s, 'detail');
+  assert.equal(s.phase, 'end');
+  assert.ok(words(s, 'feed').action);
+  enter(s, 'detail');
+  assert.equal(s.phase, 'look');
+  assert.equal(s.room, 0);
+});

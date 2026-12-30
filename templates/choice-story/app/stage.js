@@ -52,8 +52,8 @@ export function createStage(scene) {
       const { safe } = host.area;
       const list = [];
       if (scene === 'feed') list.push({ id: 'enter', ...action });
+      else if (game.phase === 'end') list.push({ id: 'again', ...action });
       if (game.phase === 'choose') partOf(game).choices.forEach((_, i) => list.push({ id: `choice-${i}`, ...choices[i] }));
-      if (game.phase === 'end') list.push({ id: 'again', ...action });
       if (game.phase === 'talk') {
         const end = scene === 'feed' ? action.y - 12 : safe.bottom;
         list.push({ id: 'next', x: safe.left, y: top, width: safe.right - safe.left, height: end - top, loose: true });
@@ -111,7 +111,7 @@ export function createStage(scene) {
           { value: `看过 ${new Set([...seen, ending.id]).size} 个结局，共 ${ENDINGS.length} 个`, size: 28, color: '#6b5a49' },
           { value: '换你坐这班车，会怎么选？', size: 34, color: INK },
         ]);
-        button(c, L.action, '再坐一次', { held: held === 'again' });
+        button(c, L.action, scene === 'feed' ? '进去再坐一次' : '再坐一次', { held: held === 'again' || held === 'enter' });
         return;
       }
 

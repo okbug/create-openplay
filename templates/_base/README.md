@@ -20,7 +20,7 @@ npm run selftest      # 模拟器里真实点一遍
 上传、手机预览和投稿用官方 CLI：
 
 ```bash
-douyin-interact-bridge-cli upload app --title "{{TITLE}}" --cover cover.png
+douyin-interact-bridge-cli upload app --title "作品标题" --cover cover.png
 ```
 
 ## 授权

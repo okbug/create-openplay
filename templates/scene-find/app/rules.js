@@ -54,9 +54,11 @@ export function advance(s) {
   return 'tap';
 }
 
-/** 信息流里只玩第一间，找到之后进详情页直接去下一间。 */
+/** 从信息流进详情页：这间找到了就直接去下一间，已经结束的重新开始。 */
 export function enter(s, scene) {
-  if (scene === 'detail' && s.phase === 'found' && s.room === 0) advance(s);
+  if (scene !== 'detail') return;
+  if (s.phase === 'found') advance(s);
+  else if (s.phase === 'end') Object.assign(s, create());
 }
 
 export function words(s, scene, best = null) {
@@ -70,7 +72,7 @@ export function words(s, scene, best = null) {
       score: n === 0 ? '一次没翻错' : `翻错 ${n} 次`,
       detail: `${ROOMS.map((r) => r.item).join('、')}，全找到了`,
       invite: n === 0 ? '你能一次都不翻错吗？' : `换你来找，会翻错几次？`,
-      action: '再找一遍',
+      action: scene === 'feed' ? '进去再找一遍' : '再找一遍',
     };
   }
   const spot = room.spots.find((x) => x.id === s.last);
@@ -80,6 +82,6 @@ export function words(s, scene, best = null) {
     sub: first ? (best === null ? `${INTRO}，${room.item}不见了` : `最好一次翻错 ${best} 处`) : `${room.name} · 第 ${s.room + 1} 样，共 ${ROOMS.length} 样`,
     clue: s.phase === 'found' ? room.found : room.clue,
     hint: s.phase === 'found' ? '' : spot ? spot.empty : '看线索，点一处翻翻看',
-    action: scene === 'feed' ? (s.phase === 'found' ? `接着找${next.item}` : '进去把东西找齐') : next ? `去${next.name}找${next.item}` : '出门！',
+    action: s.phase !== 'found' ? '进去把东西找齐' : !next ? '出门！' : scene === 'feed' ? `接着找${next.item}` : `去${next.name}找${next.item}`,
   };
 }

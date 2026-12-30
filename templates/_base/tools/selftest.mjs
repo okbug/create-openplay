@@ -5,11 +5,24 @@ import { BUILD, ROOT } from './canvas.mjs';
 import { writeCases } from './cases.mjs';
 import { callCliAsync, requireCli } from './official-cli.mjs';
 
+const AT_ONCE = 4; // 同时开几个浏览器
+
 requireCli();
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const zip = `${pkg.name}.zip`;
 if (!fs.existsSync(path.join(ROOT, zip))) {
   console.error('还没有打包，先运行 npm run build');
+  process.exit(2);
+}
+
+const packed = fs.statSync(path.join(ROOT, zip)).mtimeMs;
+const newer = fs
+  .readdirSync(path.join(ROOT, 'app'), { recursive: true })
+  .map(String)
+  .filter((f) => !/^(fonts|\.)/.test(f) && fs.statSync(path.join(ROOT, 'app', f)).isFile())
+  .find((f) => fs.statSync(path.join(ROOT, 'app', f)).mtimeMs > packed);
+if (newer) {
+  console.error(`app/${newer} 在打包之后又改过，先运行 npm run build`);
   process.exit(2);
 }
 
@@ -24,20 +37,22 @@ if (!jobs.length) {
 }
 
 let failed = 0;
-await Promise.all(
-  jobs.map(async ({ name, scene, extra }) => {
-    const { code, data, text } = await callCliAsync(
-      ['preview', zip, '--scene', scene, '--no-open', '--port', '0', '--selftest-browser', 'auto', ...extra, '--evidence', path.join(BUILD, `${name}-shots`)],
-      { cwd: ROOT },
-    );
-    fs.writeFileSync(path.join(BUILD, `${name}.json`), data ? JSON.stringify(data, null, 2) : text);
-    const test = data?.selftest || {};
-    const errors = data?.report?.errors || [];
-    // 有触控步骤的用例必须真的跑到，not_covered 不算通过
-    const ok = code === 0 && data?.ok && !errors.length && (scene === 'detail' || test.actions === 'passed');
-    if (!ok) failed += 1;
-    console.log(`${ok ? '通过' : '失败'}  ${name}  启动 ${test.startup ?? '-'}  往返 ${test.round_trip ?? '-'}  操作 ${test.actions ?? '-'}`);
-    if (!ok) console.log(`      ${test.error || data?.error || errors[0] || text.slice(-600)}\n      详情见 build/${name}.json 和 build/${name}-shots/`);
-  }),
-);
+async function worker() {
+  for (let job = jobs.shift(); job; job = jobs.shift()) await runJob(job);
+}
+async function runJob({ name, scene, extra }) {
+  const { code, data, text } = await callCliAsync(
+    ['preview', zip, '--scene', scene, '--no-open', '--port', '0', '--selftest-browser', 'auto', ...extra, '--evidence', path.join(BUILD, `${name}-shots`)],
+    { cwd: ROOT },
+  );
+  fs.writeFileSync(path.join(BUILD, `${name}.json`), data ? JSON.stringify(data, null, 2) : text);
+  const test = data?.selftest || {};
+  const errors = data?.report?.errors || [];
+  // 有触控步骤的用例必须真的跑到，not_covered 不算通过
+  const ok = code === 0 && data?.ok && !errors.length && (scene === 'detail' || test.actions === 'passed');
+  if (!ok) failed += 1;
+  console.log(`${ok ? '通过' : '失败'}  ${name}  启动 ${test.startup ?? '-'}  往返 ${test.round_trip ?? '-'}  操作 ${test.actions ?? '-'}`);
+  if (!ok) console.log(`      ${test.error || data?.error || errors[0] || text.slice(-600)}\n      详情见 build/${name}.json 和 build/${name}-shots/`);
+}
+await Promise.all(Array.from({ length: AT_ONCE }, worker));
 process.exit(failed ? 1 : 0);

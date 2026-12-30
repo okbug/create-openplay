@@ -55,7 +55,7 @@ npm run promo      # 生成时加了 --promo 才有：用作品源码渲染 1080
 
 - **裁字**：只保留作品里用到的字，两份字体一共 90 到 150 KB。缺字体或缺字时直接失败，不会带着方框出包。
 - **自检**：点按坐标从场景里算出来，改了排版不用改用例。
-- **给 AI 用**：工程里带 `AGENTS.md`，写明了改哪里和十条硬红线。
+- **给 AI 用**：工程里带 `AGENTS.md`，写明了改哪里和硬红线。
 
 | 命令 | 开源字体 | [官方 CLI](https://creator.douyin.com/doubridge/interact_bridge_cli/install.md) | FFmpeg |
 | --- | --- | --- | --- |

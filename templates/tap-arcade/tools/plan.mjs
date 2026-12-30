@@ -11,6 +11,7 @@ const tower = (n, more = {}) => {
 export const moments = [
   { name: '开局', scene: 'feed', setup: () => reset() },
   { name: '试玩到头', scene: 'feed', setup: () => reset(tower(3, { phase: 'gate' })) },
+  { name: '手滑', scene: 'feed', setup: () => reset(tower(1, { phase: 'end' })) },
   { name: '进行中', scene: 'detail', setup: () => reset(tower(7, { exact: 3, lastExact: true, streak: 2 })) },
   // 进详情页会重开已经结束的一局，所以结算画面在进场之后再摆
   { name: '没到顶', scene: 'detail', setup: () => reset(), after: () => reset(tower(5, { phase: 'end', exact: 2 })) },

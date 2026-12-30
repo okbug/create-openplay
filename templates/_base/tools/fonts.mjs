@@ -10,9 +10,9 @@ const app = path.join(root, 'app');
 const out = path.join(app, 'fonts');
 const WEIGHT = { sans: 700, serif: 900 };
 
-/** 去掉注释，保留字符串原样（字符串里的 // 不算注释）。 */
+/** 去掉注释，保留字符串。拿不准的一律保留：多裁几个字没关系，漏掉一个手机上就是方框。 */
 export function stripComments(code) {
-  return code.replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_, text) => text || ' ');
+  return code.replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(?<=^|\s)\/\/[^\n]*|\/\*[\s\S]*?\*\//gm, (_, text) => text || ' ');
 }
 
 function sources(dir) {
@@ -30,7 +30,7 @@ export function usedChars() {
   for (let i = 32; i < 127; i += 1) found.set(String.fromCharCode(i), '基本字符');
   for (const file of sources(app)) {
     for (const ch of stripComments(fs.readFileSync(file, 'utf8'))) {
-      if (ch.codePointAt(0) > 126 && !/[\s\u200b-\u200f\ufe00-\ufe0f]/u.test(ch) && !found.has(ch)) found.set(ch, path.relative(root, file));
+      if (ch.codePointAt(0) > 126 && !/[\u200b-\u200f\u2028\u2029\ufe00-\ufe0f\ufeff]/u.test(ch) && !found.has(ch)) found.set(ch, path.relative(root, file));
     }
   }
   return found;

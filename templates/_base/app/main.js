@@ -146,7 +146,8 @@ function hit(p) {
 }
 
 canvas.addEventListener('pointerdown', (event) => {
-  if (press) return;
+  // 第二根手指不算。但上一次的抬起可能丢了（手指滑出画面），过一会儿就不再等它
+  if (press && press.pointer !== event.pointerId && performance.now() - press.at < 1000) return;
   const id = hit(locate(event));
   if (!id) return;
   unlock();

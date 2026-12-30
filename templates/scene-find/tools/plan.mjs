@@ -11,8 +11,10 @@ export const moments = [
   { name: '翻错', scene: 'feed', setup: () => reset(at(0, { opened: [wrong(0)], last: wrong(0), misses: 1 })) },
   { name: '找到', scene: 'feed', setup: () => reset(solved(0)) },
   { name: '第二间', scene: 'detail', setup: () => reset(at(1)) },
-  { name: '第三间', scene: 'detail', setup: () => reset(solved(2)) },
-  { name: '结算', scene: 'detail', setup: () => reset(at(2, { phase: 'end', misses: 2 })) },
+  { name: '第三间', scene: 'detail', setup: () => reset(), after: () => reset(solved(2)) },
+  // 进详情页会重开已经结束的一局，所以结算画面在进场之后再摆
+  { name: '结算', scene: 'detail', setup: () => reset(), after: () => reset(at(2, { phase: 'end', misses: 2 })) },
+  { name: '结算后退回来', scene: 'feed', setup: () => reset(at(2, { phase: 'end', misses: 0 })) },
 ];
 
 export const runs = {

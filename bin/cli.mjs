@@ -115,7 +115,7 @@ function copy(from, to, fill) {
   }
 }
 
-export function generate({ dir, title, template, promo }) {
+function generate({ dir, title, template, promo }) {
   const root = path.resolve(dir);
   const values = {
     SLUG: path.basename(root),

@@ -1,6 +1,6 @@
 // 云存档。规则：先读成功才允许写；两次写入至少隔 3 秒；失败留着下次再写，不影响继续玩。
 const GAP = 3200;
-const LIMIT = 480 * 1024;
+const LIMIT = 480 * 1024; // 字节
 
 /** progress.read() 返回要保存的完整数据，progress.write(data) 用读到的数据合并当前进度。 */
 export function createSave(progress, api = dy, clock = { now: () => Date.now(), later: (fn, ms) => setTimeout(fn, ms) }) {
@@ -47,7 +47,8 @@ export function createSave(progress, api = dy, clock = { now: () => Date.now(), 
       return;
     }
     const text = JSON.stringify(progress.read());
-    if (text.length > LIMIT) {
+    // 一个汉字占三个字节，按最坏情况估
+    if (text.length * 3 > LIMIT) {
       dirty = false;
       console.warn('存档过大，没有保存');
       return;
@@ -55,9 +56,11 @@ export function createSave(progress, api = dy, clock = { now: () => Date.now(), 
     busy = true;
     dirty = false;
     last = clock.now();
+    let saved = false;
     try {
       const done = await api.saveArchive(text);
-      if (!done || !done.ok) {
+      saved = Boolean(done && done.ok);
+      if (!saved) {
         dirty = true;
         console.warn('存档失败', done && done.code, done && done.logid);
       }
@@ -66,6 +69,8 @@ export function createSave(progress, api = dy, clock = { now: () => Date.now(), 
       console.warn('存档失败', error);
     }
     busy = false;
+    // 写入途中又有新变化就接着写。写失败的不在这里重试，等下次变化或回到前台
+    if (dirty && saved) flush();
   }
 
   return {
