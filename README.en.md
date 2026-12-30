@@ -23,4 +23,6 @@ Requires Node.js 22 or later. Prompts and docs are in Chinese, since the platfor
 
 Packaging and self-tests need Douyin's [official CLI](https://creator.douyin.com/doubridge/interact_bridge_cli/install.md). Its SDK files are not in this repository; `npm run sync-sdk` copies them from your local installation.
 
+Friends: [LINUX DO](https://linux.do) community.
+
 Code is [MIT](LICENSE). Bundled license texts cover the Noto Sans SC and Noto Serif SC fonts (SIL OFL 1.1).

@@ -98,6 +98,10 @@ npm run check-origin   # 和官方模板比对，确认没有带进官方代码�
 
 改了模板之后，请生成一个工程跑完 `build` 和 `selftest`，并看一眼 `build/look.png`。
 
+## 友情链接
+
+- [LINUX DO](https://linux.do) 社区
+
 ## 授权
 
 代码为 [MIT](LICENSE)。字体为思源黑体和思源宋体，SIL OFL 1.1，授权文本随工程附带。抖音及相关名称归其权利人所有。
