@@ -8,6 +8,19 @@ import { VIEWS } from './views.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const app = path.join(root, 'app');
 const first = Number(process.argv[2]) || 5180;
+let watcher = null;
+if (fs.existsSync(path.join(root, 'tsconfig.json')) && fs.existsSync(path.join(root, 'tools/compile.mjs'))) {
+  const { compileSync, watchCompile } = await import('./compile.mjs');
+  compileSync();
+  watcher = watchCompile();
+  const stop = () => {
+    watcher?.kill();
+    process.exit(0);
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+  process.on('exit', () => watcher?.kill());
+}
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',

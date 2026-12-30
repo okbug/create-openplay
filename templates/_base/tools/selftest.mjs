@@ -16,13 +16,21 @@ if (!fs.existsSync(path.join(ROOT, zip))) {
 }
 
 const packed = fs.statSync(path.join(ROOT, zip)).mtimeMs;
-const newer = fs
-  .readdirSync(path.join(ROOT, 'app'), { recursive: true })
-  .map(String)
-  .filter((f) => !/^(fonts[\\/]|(.*[\\/])?\.)/.test(f) && fs.statSync(path.join(ROOT, 'app', f)).isFile())
-  .find((f) => fs.statSync(path.join(ROOT, 'app', f)).mtimeMs > packed);
+const findNewer = (dir, skip = () => false) => {
+  const base = path.join(ROOT, dir);
+  if (!fs.existsSync(base)) return '';
+  const hit = fs
+    .readdirSync(base, { recursive: true })
+    .map(String)
+    .filter((f) => !skip(f) && fs.statSync(path.join(base, f)).isFile())
+    .find((f) => fs.statSync(path.join(base, f)).mtimeMs > packed);
+  return hit ? `${dir}/${hit}` : '';
+};
+const newer =
+  findNewer('src', (f) => /(^|[\\/])\./.test(f)) ||
+  findNewer('app', (f) => /^(fonts[\\/]|(.*[\\/])?\.)/.test(f));
 if (newer) {
-  console.error(`app/${newer} 在打包之后又改过，先运行 npm run build`);
+  console.error(`${newer} 在打包之后又改过，先运行 npm run build`);
   process.exit(2);
 }
 

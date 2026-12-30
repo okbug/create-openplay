@@ -17,6 +17,7 @@ const node = (...args) => {
   if (got.status) process.exit(got.status);
 };
 if (!fs.existsSync(path.join(root, 'app/douyin-interact-bridge-sdk.js'))) node('tools/sync-sdk.mjs');
+if (fs.existsSync(path.join(root, 'tsconfig.json'))) node('tools/compile.mjs');
 node('tools/fonts.mjs');
 const tests = fs.readdirSync(path.join(root, 'tools')).filter((f) => f.endsWith('.test.mjs'));
 node('--test', '--test-reporter=dot', ...tests.map((f) => `tools/${f}`));

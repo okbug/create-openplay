@@ -20,8 +20,9 @@ const HELP = `create-openplay：抖音小站互动内容脚手架（社区项目
   npm create openplay@latest [目录名] -- [选项]
 
 选项
-  --template <名字>  玩法模板，默认 tap-arcade
+  --template <名字>  玩法模板，默认 tap-arcade（加 -ts 后缀或传 --ts 生成 TypeScript 版）
 ${KINDS.map(([id, about]) => `                       ${id.padEnd(13)} ${about}`).join('\n')}
+  --ts               使用 TypeScript（src/*.ts 编译到 app/*.js，严格类型检查）
   --title <标题>     作品中文标题
   --sync-sdk         生成后从本机的官方 CLI 同步 SDK
   --promo            附带宣传片渲染模块（需要 FFmpeg）
@@ -45,6 +46,7 @@ function options() {
       allowPositionals: true,
       options: {
         template: { type: 'string' },
+        ts: { type: 'boolean' },
         title: { type: 'string' },
         'sync-sdk': { type: 'boolean' },
         promo: { type: 'boolean' },
@@ -86,21 +88,27 @@ async function ask(given) {
     console.log('\ncreate-openplay · 抖音小站互动内容脚手架（社区项目，非官方）\n');
     const dir = given.dir ?? (await question('项目目录名', 'my-game', checkDir));
     const title = given.title ?? (await question('作品中文标题', '', checkTitle));
-    let { template, promo } = given;
+    let { template, ts, promo } = given;
     if (!template) {
       KINDS.forEach(([id, about], i) => console.log(`  ${i + 1}. ${id.padEnd(13)} ${about}`));
       const pick = await question('选择玩法模板', '1', (v) => (KINDS[v - 1] || KINDS.some(([id]) => id === v) ? '' : '填 1、2、3 或模板名'));
       template = KINDS[pick - 1]?.[0] ?? pick;
     }
+    if (ts === undefined) {
+      console.log('  1. js  JavaScript（零构建，改完即跑）');
+      console.log('  2. ts  TypeScript（严格类型检查，src/ 编译到 app/）');
+      const lang = await question('选择语言', '1', (v) => (/^(1|2|js|ts|javascript|typescript)$/i.test(v) ? '' : '填 1、2、js 或 ts'));
+      ts = /^(2|ts|typescript)$/i.test(lang);
+    }
     promo ??= await yes('附带宣传片渲染模块（需要 FFmpeg）？', false);
     const sync = given['sync-sdk'] ?? (findCli() ? await yes('检测到官方 CLI，现在同步 SDK？', true) : false);
-    return { ...given, dir, title, template, promo, 'sync-sdk': sync };
+    return { ...given, dir, title, template, ts, promo, 'sync-sdk': sync };
   } finally {
     rl.close();
   }
 }
 
-const TEXT = /\.(js|mjs|json|html|md)$|^_gitignore$/;
+const TEXT = /\.(js|mjs|ts|json|html|md)$|^_gitignore$/;
 const escapeHtml = (s) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
 function copy(from, to, fill) {
@@ -115,23 +123,38 @@ function copy(from, to, fill) {
   }
 }
 
-function generate({ dir, title, template, promo }) {
+function removeJsIn(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) removeJsIn(full);
+    else if (entry.name.endsWith('.js')) fs.rmSync(full);
+  }
+}
+
+function generate({ dir, title, template, ts, promo }) {
   const root = path.resolve(dir);
   const values = {
     SLUG: path.basename(root),
     TITLE: title,
     TITLE_HTML: escapeHtml(title),
     TITLE_JSON: JSON.stringify(title),
-    TEMPLATE: template,
+    TEMPLATE: ts ? `${template} (TypeScript)` : template,
   };
   const fill = (text) => text.replace(/\{\{([A-Z_]+)\}\}/g, (all, key) => values[key] ?? all);
   copy(path.join(templates, '_base'), root, fill);
-  copy(path.join(templates, template), root, fill);
+  if (ts) {
+    removeJsIn(path.join(root, 'app'));
+    copy(path.join(templates, '_base-ts'), root, fill);
+    copy(path.join(templates, template, 'tools'), path.join(root, 'tools'), fill);
+    copy(path.join(templates, `${template}-ts`), root, fill);
+  } else {
+    copy(path.join(templates, template), root, fill);
+  }
   if (promo) {
     copy(path.join(templates, '_promo'), root, fill);
     const file = path.join(root, 'package.json');
     const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
-    pkg.scripts.promo = 'node promo/render.mjs';
+    pkg.scripts.promo = ts ? 'node tools/compile.mjs && node promo/render.mjs' : 'node promo/render.mjs';
     fs.writeFileSync(file, `${JSON.stringify(pkg, null, 2)}\n`);
   }
   return root;
@@ -143,6 +166,9 @@ async function main() {
     console.log(HELP);
     return;
   }
+  if (given.template && given.template.endsWith('-ts')) {
+    given = { ...given, template: given.template.slice(0, -3), ts: true };
+  }
   if (given.template && !KINDS.some(([id]) => id === given.template)) throw new Stop(`没有叫 ${given.template} 的模板，可选：${KINDS.map(([id]) => id).join('、')}`);
   if (given.dir !== undefined && checkDir(given.dir)) throw new Stop(checkDir(given.dir));
   if (given.title !== undefined && checkTitle(given.title)) throw new Stop(checkTitle(given.title));
@@ -150,7 +176,7 @@ async function main() {
     if (json || !process.stdin.isTTY || !process.stdout.isTTY) throw new Stop('缺少目录名或 --title。非交互运行时两个都要给');
     given = await ask(given);
   }
-  const setup = { ...given, template: given.template ?? 'tap-arcade', promo: Boolean(given.promo) };
+  const setup = { ...given, template: given.template ?? 'tap-arcade', ts: Boolean(given.ts), promo: Boolean(given.promo) };
   const root = generate(setup);
 
   let sdk = false;
@@ -162,11 +188,13 @@ async function main() {
   }
   const next = [`cd ${path.relative(process.cwd(), root) || '.'}`, 'npm install', 'npm run fonts:setup', 'npm run dev'];
   if (json) {
-    console.log(JSON.stringify({ ok: !note, root, template: setup.template, title: setup.title, promo: setup.promo, sdk, next, ...(note && { error: note }) }));
+    console.log(JSON.stringify({ ok: !note, root, template: setup.template, ts: setup.ts, title: setup.title, promo: setup.promo, sdk, next, ...(note && { error: note }) }));
   } else {
-    console.log(`\n已生成 ${path.relative(process.cwd(), root) || root}（${setup.template}）${sdk ? '，官方 SDK 已同步' : ''}\n`);
+    const tag = setup.ts ? `${setup.template} · TypeScript` : setup.template;
+    console.log(`\n已生成 ${path.relative(process.cwd(), root) || root}（${tag}）${sdk ? '，官方 SDK 已同步' : ''}\n`);
     if (note) console.error(`${note}\n`);
-    console.log(`接下来：\n${next.map((line) => `  ${line}`).join('\n')}\n\n玩法改 app/rules.js，画面改 app/stage.js。更多命令见 README.md。`);
+    const where = setup.ts ? '玩法改 src/rules.ts，画面改 src/stage.ts。' : '玩法改 app/rules.js，画面改 app/stage.js。';
+    console.log(`接下来：\n${next.map((line) => `  ${line}`).join('\n')}\n\n${where}更多命令见 README.md。`);
   }
   if (note) process.exitCode = 3;
 }
