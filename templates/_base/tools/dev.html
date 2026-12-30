@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{TITLE_HTML}} · 本地预览</title>
+    <style>
+      :root { color-scheme: light dark; --bg: #eef0f3; --fg: #1c2027; --line: #c9ced6; --on: #1c2027; --on-fg: #fff; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #16191e; --fg: #e6e9ee; --line: #3b424d; --on: #e6e9ee; --on-fg: #16191e; } }
+      body { margin: 0; min-height: 100vh; font: 14px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--fg); display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; align-items: flex-start; padding: 20px 16px; box-sizing: border-box; }
+      aside { width: 240px; display: grid; gap: 16px; }
+      h1 { font-size: 16px; margin: 0; }
+      fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+      legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+      button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+      button[aria-pressed="true"] { background: var(--on); color: var(--on-fg); border-color: var(--on); }
+      #log { min-height: 3em; margin: 0; }
+      #phone { position: relative; overflow: hidden; background: #000; border-radius: 12px; box-shadow: 0 8px 30px #0004; }
+      iframe { border: 0; display: block; width: 100%; height: 100%; }
+      #guide { position: absolute; inset: 0; pointer-events: none; }
+      #guide[hidden] { display: none; }
+      #guide i { position: absolute; box-sizing: border-box; }
+      #guide .safe { border: 1px dashed #4cf; }
+      #guide .avoid { background: #ff3b5c55; border: 1px solid #ff3b5c; }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <h1>{{TITLE_HTML}}</h1>
+      <fieldset id="views"><legend>视口</legend></fieldset>
+      <fieldset>
+        <legend>模拟</legend>
+        <button id="guides" aria-pressed="true">遮挡参考线</button>
+        <button id="away" aria-pressed="false">切到后台</button>
+        <button id="wipe">清空存档重来</button>
+      </fieldset>
+      <p id="log" role="status">蓝线内是安全区，红块是抖音的点赞栏。</p>
+    </aside>
+    <div id="phone"><iframe id="game" title="作品预览"></iframe><div id="guide"></div></div>
+    <script type="module">
+      const views = await (await fetch('/views.json')).json();
+      const $ = (id) => document.getElementById(id);
+      const frame = $('game');
+      let current = 'feed';
+      const log = (text) => ($('log').textContent = text);
+      const inner = () => frame.contentWindow.__openplay;
+
+      function apply(id, notify = true) {
+        current = id;
+        const v = views[id];
+        $('phone').style.width = `${v.width}px`;
+        $('phone').style.height = `${v.height}px`;
+        for (const b of $('views').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === id);
+        const block = (r, name) => `<i class="${name}" style="left:${r.left}px;top:${r.top}px;width:${r.right - r.left}px;height:${r.bottom - r.top}px"></i>`;
+        $('guide').innerHTML = v.snapshot ? block(v.snapshot.safeArea, 'safe') + v.snapshot.avoidAreas.map((r) => block(r, 'avoid')).join('') : '';
+        // 等画面尺寸变完再通知，和真机的顺序一致
+        if (notify) requestAnimationFrame(() => inner()?.set({ scene: v.scene, snapshot: v.snapshot }));
+      }
+      for (const [id, v] of Object.entries(views)) {
+        const b = document.createElement('button');
+        b.textContent = v.label;
+        b.dataset.id = id;
+        b.onclick = () => apply(id);
+        $('views').append(b);
+      }
+      window.__openplayStart = () => ({ scene: views[current].scene, snapshot: views[current].snapshot });
+      $('guides').onclick = (e) => {
+        $('guide').hidden = !$('guide').hidden;
+        e.target.setAttribute('aria-pressed', !$('guide').hidden);
+      };
+      $('away').onclick = (e) => {
+        const away = e.target.getAttribute('aria-pressed') !== 'true';
+        e.target.setAttribute('aria-pressed', away);
+        inner().set({ visible: !away });
+        log(away ? '作品已切到后台，画面和声音应当停住。' : '回到前台，应当接着玩。');
+      };
+      $('wipe').onclick = () => {
+        inner().clear();
+        $('away').setAttribute('aria-pressed', false);
+        frame.contentWindow.location.reload();
+      };
+      addEventListener('message', ({ data, origin }) => {
+        if (origin !== location.origin || !data?.openplay) return;
+        if (data.type === 'enter-detail') apply('detail');
+        if (data.type === 'ready') log('首屏就绪。蓝线内是安全区，红块是抖音的点赞栏。');
+        if (data.type === 'double-tap') log('同一处连点两下，在抖音里会变成双击点赞，第二下作品收不到。');
+      });
+      apply('feed', false);
+      frame.src = '/app/index.html';
+      new EventSource('/changes').onmessage = () => frame.contentWindow.location.reload();
+    </script>
+  </body>
+</html>

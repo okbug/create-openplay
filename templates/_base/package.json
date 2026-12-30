@@ -1,0 +1,21 @@
+{
+  "name": "{{SLUG}}",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node tools/dev.mjs",
+    "fonts:setup": "node tools/fonts-setup.mjs",
+    "fonts": "node tools/fonts.mjs",
+    "sync-sdk": "node tools/sync-sdk.mjs",
+    "test": "node --test tools/*.test.mjs",
+    "look": "node tools/fonts.mjs && node tools/cover.mjs && node tools/look.mjs",
+    "build": "node tools/build.mjs",
+    "selftest": "node tools/selftest.mjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "subset-font": "2.10.0"
+  }
+}

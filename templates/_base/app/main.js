@@ -1,0 +1,227 @@
+// 入口：管画布、安全区、切场景、输入和首屏就绪。玩法在 rules.js，画面在 stage.js，一般不用改这里。
+import { createArea, createView } from './layout.js';
+import { createSave } from './save.js';
+import { setAudible, unlock } from './sound.js';
+import { open as openFeed } from './scenes/feed.js';
+import { progress } from './stage.js';
+
+const reportReady = dy.deferFeedReady();
+const canvas = document.createElement('canvas');
+document.body.appendChild(canvas);
+const ctx = canvas.getContext('2d');
+const save = createSave(progress);
+
+let view;
+let area;
+let snapshot = null;
+let wanted = 'feed'; // 平台要求显示的场景
+let shown = ''; // 已经挂上的场景
+let stage = null;
+let visible = true;
+let press = null;
+let timer = 0;
+let before = 0;
+let ready = false;
+let leaving = false;
+
+// 场景能用到的一切都从 host 取，离线看图时由 tools/canvas.mjs 提供同样的一份。
+const host = {
+  get view() {
+    return view;
+  },
+  get area() {
+    return area;
+  },
+  save: () => save.changed(),
+  redraw: wake,
+  vibrate() {
+    if (typeof dy.vibrateShort === 'function') dy.vibrateShort({});
+  },
+};
+
+// ---------- 画布与安全区 ----------
+function measure() {
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const width = Math.max(1, Math.round(window.innerWidth * ratio));
+  const height = Math.max(1, Math.round(window.innerHeight * ratio));
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  view = createView(width, height, ratio);
+  arrange();
+}
+
+function arrange() {
+  if (!view) return;
+  area = createArea(view, snapshot, shown || wanted);
+  press = null;
+  if (stage) wake();
+}
+
+// ---------- 逐帧 ----------
+function wake() {
+  if (timer || !visible) return;
+  before = performance.now();
+  timer = requestAnimationFrame(tick);
+}
+
+function tick(now) {
+  timer = 0;
+  if (!visible || !stage) return;
+  const moving = stage.update(Math.min(0.05, Math.max(0, (now - before) / 1000)));
+  before = now;
+  paint();
+  if (moving !== false) timer = requestAnimationFrame(tick);
+}
+
+function paint() {
+  view.apply(ctx);
+  stage.draw(ctx, press ? press.id : '');
+}
+
+// ---------- 切场景 ----------
+// 详情页是单独的分包，首屏之后才下载。下载失败就隔一会儿再试，期间画面停在原来的场景。
+let detailPack = null;
+function fetchDetail() {
+  if (!detailPack) {
+    detailPack = import('./scenes/detail.js').catch((error) => {
+      detailPack = null;
+      throw error;
+    });
+  }
+  return detailPack;
+}
+
+async function show(scene) {
+  wanted = scene;
+  leaving = false;
+  if (shown === scene) return;
+  let open = openFeed;
+  if (scene === 'detail') {
+    try {
+      open = (await fetchDetail()).open;
+    } catch (error) {
+      console.warn('详情页没加载出来，稍后重试', error);
+      setTimeout(() => wanted === 'detail' && show('detail'), 1200);
+      return;
+    }
+    if (wanted !== scene || shown === scene) return;
+  }
+  if (stage) stage.leave();
+  stage = open();
+  shown = scene;
+  arrange();
+  stage.enter(host);
+  if (visible) paint();
+  wake();
+}
+
+function goDetail() {
+  if (leaving) return;
+  leaving = true;
+  Promise.resolve(dy.enterDetail()).then(
+    () => setTimeout(() => (leaving = false), 1500),
+    (error) => {
+      leaving = false;
+      console.warn('没能进入详情页', error);
+    },
+  );
+}
+
+// ---------- 点按 ----------
+// 场景用 targets() 报出此刻所有能点的位置，命中、画面和自检用的是同一份。
+function locate(event) {
+  const box = canvas.getBoundingClientRect();
+  if (!box.width || !box.height) return null;
+  const lx = ((event.clientX - box.left) / box.width) * (canvas.width / view.ratio);
+  const ly = ((event.clientY - box.top) / box.height) * (canvas.height / view.ratio);
+  return view.toDesign(lx, ly);
+}
+
+function hit(p) {
+  if (!p || !stage || !area.open(p)) return '';
+  const found = stage
+    .targets()
+    .find((t) => p.x >= t.x && p.x <= t.x + t.width && p.y >= t.y && p.y <= t.y + t.height);
+  return found ? found.id : '';
+}
+
+canvas.addEventListener('pointerdown', (event) => {
+  if (press) return;
+  const id = hit(locate(event));
+  if (!id) return;
+  unlock();
+  press = { id, pointer: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now() };
+  wake();
+});
+
+canvas.addEventListener('pointermove', (event) => {
+  // 手指滑开说明是在翻页，不算点按
+  if (press && press.pointer === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 20) {
+    press = null;
+    wake();
+  }
+});
+
+canvas.addEventListener('pointerup', (event) => {
+  if (!press || press.pointer !== event.pointerId) return;
+  const { id, at } = press;
+  press = null;
+  if (performance.now() - at < 800 && hit(locate(event)) === id && stage.tap(id) === 'detail') goDetail();
+  wake();
+});
+
+canvas.addEventListener('pointercancel', (event) => {
+  if (press && press.pointer === event.pointerId) {
+    press = null;
+    wake();
+  }
+});
+
+// ---------- 字体 ----------
+async function loadFont(family, file) {
+  try {
+    const face = new FontFace(family, `url(fonts/${file})`);
+    document.fonts.add(await face.load());
+  } catch (error) {
+    console.warn(`字体 ${file} 没加载出来`, error);
+  }
+}
+
+// ---------- 启动 ----------
+const area0 = dy.watchSafeArea((next) => {
+  snapshot = next;
+  arrange();
+});
+window.addEventListener('resize', () => {
+  if (!area0.supportsChanges) snapshot = dy.refreshSafeArea();
+  measure();
+});
+measure();
+
+const opened = new Promise((resolve) => {
+  dy.onLifecycleChange((state) => {
+    if (state.type === 'hide' || !state.visible) {
+      visible = false;
+      press = null;
+      setAudible(false);
+    } else {
+      visible = true;
+      setAudible(true);
+      if (state.type === 'show') save.retry();
+      wake();
+    }
+    if (state.type === 'init' || state.type === 'scene') show(state.scene || 'feed').then(resolve);
+  });
+});
+
+// 字体在包里，正常几十毫秒就好；最多等一秒，免得字体出错时一直不上报。
+const fonts = Promise.all([loadFont('GameSans', 'sans.ttf'), loadFont('GameSerif', 'serif.ttf')]);
+Promise.all([opened, Promise.race([fonts, new Promise((r) => setTimeout(r, 1000))])]).then(() => {
+  if (ready) return;
+  ready = true;
+  if (stage) paint();
+  reportReady();
+  save.load();
+  fetchDetail().catch(() => {});
+  fonts.then(wake);
+});
