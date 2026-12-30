@@ -24,5 +24,7 @@ jobs:
           path: .cache
           key: fonts-${{ hashFiles('templates/_base/tools/fonts-setup.mjs') }}
           enableCrossOsArchive: true
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
       - run: npm test
       - run: npm run test:pack

@@ -29,18 +29,19 @@ npm 上还没有发布时，可以直接用仓库：
 
 ```bash
 git clone https://github.com/okbug/create-openplay.git
-node create-openplay/bin/cli.mjs my-game --title "一笼都别歪"
+cd create-openplay && npm install && npm run build
+node dist/cli.js ../my-game --title "一笼都别歪"
 ```
 
 ## 三套模板
 
-| 模板 | 玩法 | 从哪里改 |
+| 模板 | 玩法 | 从哪里改（默认 TS / `--js`） |
 | --- | --- | --- |
-| `tap-arcade` | 轻挑战、卡点计分：看准了再点，叠满 12 层 | `app/rules.js` |
-| `scene-find` | 场景寻物、线索推理：三间屋子，每间四处可翻 | `app/rooms.js` |
-| `choice-story` | 互动剧情、选择分支：对话、选项和三个结局 | `app/script.js` |
+| `tap-arcade` | 轻挑战、卡点计分：看准了再点，叠满 12 层 | `src/rules.ts` / `app/rules.js` |
+| `scene-find` | 场景寻物、线索推理：三间屋子，每间四处可翻 | `src/rooms.ts` / `app/rooms.js` |
+| `choice-story` | 互动剧情、选择分支：对话、选项和三个结局 | `src/script.ts` / `app/script.js` |
 
-每套都提供 **JavaScript**（默认，零构建）和 **TypeScript**（`--ts` 或 `<模板>-ts`，严格类型检查，`src/` 编译为标准 ESM 到 `app/`，不依赖打包器）两套版本，并且都能玩完一整局：信息流里先玩一段，进详情页接着同一局，最后是一张适合截图的结果卡。图形用代码画，音效用代码合成，没有外部素材。
+每套**默认生成 TypeScript 版**（严格类型检查，`src/` 由 `tsc` 直接编译为标准 ESM 到 `app/`，不依赖打包器），如需零构建 JavaScript 版传 `--js` 或 `<模板>-js`。每套都能玩完一整局：信息流里先玩一段，进详情页接着同一局，最后是一张适合截图的结果卡。图形用代码画，音效用代码合成，没有外部素材。
 
 ## 生成的工程能做什么
 
@@ -69,9 +70,10 @@ npm run promo      # 生成时加了 --promo 才有：用作品源码渲染 1080
 非交互一行生成：
 
 ```bash
+# 默认生成 TypeScript 工程
 npm create openplay@latest my-game -- --template scene-find --title "东西都去哪了" --sync-sdk --json
-# 需要 TypeScript 版本时加上 --ts（或使用 --template scene-find-ts）
-npm create openplay@latest my-game -- --template scene-find --ts --title "东西都去哪了" --sync-sdk --json
+# 如需零构建 JavaScript 版本，加上 --js（或使用 --template scene-find-js）
+npm create openplay@latest my-game -- --template scene-find --js --title "东西都去哪了" --sync-sdk --json
 ```
 
 安装配套 Skill，之后直接说「帮我做一个抖音小站的反应小游戏」：

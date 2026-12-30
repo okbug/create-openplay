@@ -2,19 +2,26 @@
   "name": "create-openplay",
   "version": "0.1.2",
   "description": "一条命令生成能打包、能自检、AI Agent 看得懂的抖音小站 Canvas 2D 工程（社区项目，非官方）",
-  "keywords": ["抖音小站", "互动内容", "openplay", "canvas", "scaffold", "create", "agent-skill"],
+  "keywords": ["抖音小站", "互动内容", "openplay", "canvas", "typescript", "scaffold", "create", "agent-skill"],
   "license": "MIT",
   "author": "okbug",
   "homepage": "https://github.com/okbug/create-openplay#readme",
   "bugs": "https://github.com/okbug/create-openplay/issues",
   "type": "module",
   "repository": { "type": "git", "url": "git+https://github.com/okbug/create-openplay.git" },
-  "bin": { "create-openplay": "bin/cli.mjs" },
-  "files": ["bin", "templates"],
+  "bin": { "create-openplay": "dist/cli.js" },
+  "files": ["dist", "templates"],
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --test tests/cli.test.mjs",
-    "test:pack": "node --test tests/pack.test.mjs",
+    "build": "node scripts/build-cli.mjs",
+    "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
+    "prepublishOnly": "npm run build && npm test",
+    "test": "npm run build && node --test tests/cli.test.mjs",
+    "test:pack": "npm run build && node --test tests/pack.test.mjs",
     "check-origin": "node scripts/check-origin.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "5.9.3"
   }
 }

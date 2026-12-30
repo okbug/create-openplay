@@ -21,7 +21,7 @@ before(async () => {
   assert.ok(info.size < 200_000, `安装包有 ${info.size} 字节，超过 200 KB`);
   fs.writeFileSync(path.join(temp, 'package.json'), '{"private":true}');
   await sh(`npm install --no-audit --no-fund "./${info.filename}"`);
-  cli = path.join(temp, 'node_modules/create-openplay/bin/cli.mjs');
+  cli = path.join(temp, 'node_modules/create-openplay/dist/cli.js');
 });
 after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
@@ -30,7 +30,7 @@ test('三套 JS 模板和三套 TS 模板从安装包生成后都能通过类型
   const jsDirs = base.map((name) => ({ dir: name, template: name, ts: false }));
   const tsDirs = base.map((name) => ({ dir: `${name}-ts`, template: name, ts: true }));
   for (const item of [...jsDirs, ...tsDirs]) {
-    const extra = item.ts ? '--ts' : '';
+    const extra = item.ts ? '' : '--js';
     await sh(`node "${cli}" ${item.dir} --template ${item.template} ${extra} --title "测试作品" --promo --json`);
   }
   // TS 工程包含 typescript + JS 所需的全部 devDependencies，装一次后复用 node_modules 提速

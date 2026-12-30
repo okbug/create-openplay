@@ -14,7 +14,7 @@ npm create openplay@latest
 
 Requires Node.js 22 or later. Prompts and docs are in Chinese, since the platform is.
 
-- **Three playable templates (JS & TypeScript)**: `tap-arcade` (timing game), `scene-find` (hidden objects with clues), `choice-story` (branching story with endings). Pass `--ts` (or `<template>-ts`) for strict TypeScript compiling `src/` to `app/` with zero bundler. Each is a full round, from the feed teaser to a result card.
+- **Three playable templates (TypeScript by default, optional JS)**: `tap-arcade` (timing game), `scene-find` (hidden objects with clues), `choice-story` (branching story with endings). Generated in strict TypeScript (`src/` compiled to `app/` via `tsc`, zero bundler) by default; pass `--js` (or `<template>-js`) for zero-build JavaScript. Each is a full round, from the feed teaser to a result card.
 - **Offline layout checks**: `npm run look` renders six viewports into one image without a browser, and fails on buttons that are too small, covered or overlapping.
 - **Chinese font subsetting**: only the characters you use are shipped. The build fails if a glyph is missing.
 - **Real tap self-tests**: `npm run selftest` drives the official simulator, with tap positions computed from your layout.
