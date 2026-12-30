@@ -22,7 +22,19 @@ let pending = 0;
 fs.watch(app, { recursive: true }, (_, file) => {
   if (file && /(^|[\\/])\./.test(String(file))) return;
   clearTimeout(pending);
-  pending = setTimeout(() => listeners.forEach((res) => res.write('data: reload\n\n')), 120);
+  pending = setTimeout(() => {
+    for (const res of [...listeners]) {
+      if (res.writableEnded || res.destroyed) {
+        listeners.delete(res);
+        continue;
+      }
+      try {
+        res.write('data: reload\n\n');
+      } catch {
+        listeners.delete(res);
+      }
+    }
+  }, 120);
 });
 
 function send(res, file, type) {
@@ -44,7 +56,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (url === '/') return send(res, path.join(root, 'tools/dev.html'));
-  if (url === '/views.json') return res.writeHead(200, { 'content-type': TYPES['.json'] }).end(JSON.stringify(VIEWS));
+  if (url === '/views.json') return res.writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' }).end(JSON.stringify(VIEWS));
   if (url === '/changes') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
     listeners.add(res);

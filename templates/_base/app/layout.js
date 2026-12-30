@@ -91,7 +91,8 @@ export function createArea(view, snapshot, scene) {
         }
       }
     }
-    const w = Math.min(width, Math.max(need, room(at)));
+    const available = room(at);
+    const w = Math.min(width, Math.max(MIN_TAP, available));
     return { x: middle - w / 2, y: at, width: w, height: h };
   }
 

@@ -10,9 +10,12 @@ const app = path.join(root, 'app');
 const out = path.join(app, 'fonts');
 const WEIGHT = { sans: 700, serif: 900 };
 
-/** 去掉注释，保留字符串。拿不准的一律保留：多裁几个字没关系，漏掉一个手机上就是方框。 */
+/** 去掉注释，保留字符串和常见正则字面量。拿不准的一律保留：多裁几个字没关系，漏掉一个手机上就是方框。 */
 export function stripComments(code) {
-  return code.replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(?<=^|\s)\/\/[^\n]*|\/\*[\s\S]*?\*\//gm, (_, text) => text || ' ');
+  return code.replace(
+    /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|(?<=[=(:,![&|?;{}\n]\s*)\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n])+\/[dgimsuvy]*)|(?<=^|\s)\/\/[^\n]*|\/\*[\s\S]*?\*\//gm,
+    (_, keep) => keep || ' ',
+  );
 }
 
 function sources(dir) {

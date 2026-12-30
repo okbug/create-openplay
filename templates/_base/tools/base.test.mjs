@@ -83,9 +83,11 @@ test('上一次还没写完时又有新成绩，写完后会接着写', async ()
   assert.deepEqual(written, ['1', '2']);
 });
 
-test('裁字时去掉注释，但保留字符串里的斜杠', () => {
+test('裁字时去掉注释，但保留字符串和含引号的正则字面量', () => {
   const got = stripComments("const a = '甲//乙'; // 丙\n/* 丁 */ const b = `戊`;");
   assert.ok(got.includes('甲//乙') && got.includes('戊'));
   assert.ok(!got.includes('丙') && !got.includes('丁'));
   assert.ok(stripComments("const r = /https?:\\/\\//; say('己');").includes('己'), '正则里的 // 不是注释');
+  const quoted = stripComments("const q = /'/; const msg = '庚'; // 辛");
+  assert.ok(quoted.includes('庚') && !quoted.includes('辛'), '正则里的引号不影响后续字符串和注释');
 });

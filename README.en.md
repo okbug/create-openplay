@@ -6,7 +6,7 @@ Scaffold a portrait Canvas 2D project for Douyin Xiaozhan (抖音小站), the in
 
 [中文说明](README.md)
 
-![Covers of the three templates](docs/templates.png)
+![Covers of the three templates](https://raw.githubusercontent.com/okbug/create-openplay/main/docs/templates.png)
 
 ```bash
 npm create openplay@latest

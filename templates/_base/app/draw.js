@@ -1,6 +1,11 @@
 // 画布小工具，坐标都是 720×1560 设计稿。平台不支持 ctx.clip()，要裁切就先画到离屏画布。
-export const SANS = 'GameSans, sans-serif';
-export const SERIF = 'GameSerif, serif';
+export let SANS = 'GameSans, sans-serif';
+export let SERIF = 'GameSerif, serif';
+const cleanFont = (name) => JSON.stringify(String(name).replace(/^["']|["']$/g, ''));
+export function setFonts({ sans, serif } = {}) {
+  if (sans) SANS = `${cleanFont(sans)}, sans-serif`;
+  if (serif) SERIF = `${cleanFont(serif)}, serif`;
+}
 export const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 export const easeOut = (t) => 1 - (1 - clamp(t)) ** 3;
 /** 冲过头再弹回来，适合按钮和卡片出现。 */

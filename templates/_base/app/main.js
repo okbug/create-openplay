@@ -1,4 +1,5 @@
 // 入口：管画布、安全区、切场景、输入和首屏就绪。玩法在 rules.js，画面在 stage.js，一般不用改这里。
+import { setFonts } from './draw.js';
 import { createArea, createView } from './layout.js';
 import { createSave } from './save.js';
 import { setAudible, unlock } from './sound.js';
@@ -8,9 +9,9 @@ import { progress } from './stage.js';
 const reportReady = dy.deferFeedReady();
 const canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
-const ctx = canvas.getContext('2d');
 const save = createSave(progress);
 
+let ctx = null;
 let view;
 let area;
 let snapshot = null;
@@ -23,6 +24,8 @@ let timer = 0;
 let before = 0;
 let ready = false;
 let leaving = false;
+let lastBuzz = -Infinity;
+let markOpened = null;
 
 // 场景能用到的一切都从 host 取，离线看图时由 tools/canvas.mjs 提供同样的一份。
 const host = {
@@ -35,7 +38,12 @@ const host = {
   save: () => save.changed(),
   redraw: wake,
   vibrate() {
-    if (typeof dy.vibrateShort === 'function') dy.vibrateShort({});
+    if (typeof dy.vibrateShort !== 'function') return;
+    const now = performance.now();
+    // 限制震动频率，避免高频连点把宿主消息队列堵满
+    if (now - lastBuzz < 70) return;
+    lastBuzz = now;
+    dy.vibrateShort({});
   },
 };
 
@@ -74,6 +82,7 @@ function tick(now) {
 }
 
 function paint() {
+  if (!ctx || !stage) return;
   view.apply(ctx);
   stage.draw(ctx, press ? press.id : '');
 }
@@ -112,6 +121,10 @@ async function show(scene) {
   arrange();
   stage.enter(host);
   if (visible) paint();
+  if (markOpened) {
+    markOpened();
+    markOpened = null;
+  }
   wake();
 }
 
@@ -179,16 +192,27 @@ canvas.addEventListener('pointercancel', (event) => {
 });
 
 // ---------- 字体 ----------
+// 真机容器优先走 dy.loadFont 拿宿主注册的字体族名；本地浏览器和模拟器回退到 FontFace。
 async function loadFont(family, file) {
   try {
+    const hosted = typeof dy.loadFont === 'function' ? dy.loadFont(`fonts/${file}`) : null;
+    if (hosted) return hosted;
+    if (typeof FontFace !== 'function' || !document.fonts) return '';
     const face = new FontFace(family, `url(fonts/${file})`);
     document.fonts.add(await face.load());
+    return face.family || family;
   } catch (error) {
     console.warn(`字体 ${file} 没加载出来`, error);
+    return '';
   }
 }
 
 // ---------- 启动 ----------
+if (typeof dy.setPreferredFramesPerSecond === 'function') dy.setPreferredFramesPerSecond(60);
+// 先确定主画布尺寸再取 2D 上下文，避免首屏重复分配渲染缓冲。
+measure();
+ctx = canvas.getContext('2d');
+
 const area0 = dy.watchSafeArea((next) => {
   snapshot = next;
   arrange();
@@ -197,9 +221,12 @@ window.addEventListener('resize', () => {
   if (!area0.supportsChanges) snapshot = dy.refreshSafeArea();
   measure();
 });
-measure();
+window.addEventListener('pagehide', (event) => {
+  if (!event?.persisted) area0?.unsubscribe?.();
+});
 
 const opened = new Promise((resolve) => {
+  markOpened = resolve;
   dy.onLifecycleChange((state) => {
     if (state.type === 'hide' || !state.visible) {
       visible = false;
@@ -211,16 +238,19 @@ const opened = new Promise((resolve) => {
       if (state.type === 'show') save.retry();
       wake();
     }
-    if (state.type === 'init' || state.type === 'scene') show(state.scene || 'feed').then(resolve);
+    if (state.type === 'init' || state.type === 'scene') void show(state.scene || 'feed');
   });
 });
 
 // 字体在包里，正常几十毫秒就好；最多等一秒，免得字体出错时一直不上报。
-const fonts = Promise.all([loadFont('GameSans', 'sans.ttf'), loadFont('GameSerif', 'serif.ttf')]);
+const fonts = Promise.all([loadFont('GameSans', 'sans.ttf'), loadFont('GameSerif', 'serif.ttf')]).then(([sans, serif]) => {
+  setFonts({ sans, serif });
+  wake();
+});
 Promise.all([opened, Promise.race([fonts, new Promise((r) => setTimeout(r, 1000))])]).then(() => {
-  if (ready) return;
+  if (ready || !stage) return;
   ready = true;
-  if (stage) paint();
+  paint();
   reportReady();
   save.load();
   fetchDetail().catch(() => {});

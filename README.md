@@ -6,7 +6,7 @@
 
 [English](README.en.md)
 
-![三套模板的封面：叠方块、找东西、互动剧情](docs/templates.png)
+![三套模板的封面：叠方块、找东西、互动剧情](https://raw.githubusercontent.com/okbug/create-openplay/main/docs/templates.png)
 
 ## 开始
 
@@ -51,7 +51,7 @@ npm run selftest   # 在官方模拟器里真实点一遍，几条用例并行
 npm run promo      # 生成时加了 --promo 才有：用作品源码渲染 1080×1920、60 帧的宣传片
 ```
 
-![找东西模板在不同视口下的拼图](docs/look.jpg)
+![找东西模板在不同视口下的拼图](https://raw.githubusercontent.com/okbug/create-openplay/main/docs/look.jpg)
 
 - **裁字**：只保留作品里用到的字，两份字体一共 90 到 150 KB。缺字体或缺字时直接失败，不会带着方框出包。
 - **自检**：点按坐标从场景里算出来，改了排版不用改用例。

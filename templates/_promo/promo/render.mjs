@@ -7,7 +7,7 @@ import path from 'node:path';
 import { GlobalFonts } from '@napi-rs/canvas';
 
 const FPS = 60;
-const RATE = 44100;
+const RATE = 48000;
 const W = 1080;
 const H = 1920;
 const framesOnly = process.argv[2] === 'frames';
@@ -59,9 +59,10 @@ const { default: script } = await import('./script.mjs');
 const out = path.join(ROOT, 'promo/out');
 fs.mkdirSync(out, { recursive: true });
 
-// 字幕单独裁一份字体。作品包里的字体只含作品用到的字，拿来写字幕会缺字
+// 字幕单独裁一份字体。作品包里的字体只含作品用到的字，拿来写字幕会缺字；过滤换行和零宽字符免得误报缺字
 const captions = [...script.captions.map((c) => c.text), script.outro.title, script.outro.line].join('');
-const chars = new Map([...new Set(`${captions} `)].map((ch) => [ch, 'promo/script.mjs']));
+const visibleChars = [...`${captions} `].filter((ch) => ch.codePointAt(0) >= 32 && !/[\u200b-\u200f\u2028\u2029\ufe00-\ufe0f\ufeff]/u.test(ch));
+const chars = new Map([...new Set(visibleChars)].map((ch) => [ch, 'promo/script.mjs']));
 for (const [id, family] of [['sans', 'PromoSans'], ['serif', 'PromoSerif']]) GlobalFonts.register(await cutFont(id, chars), family);
 
 const canvas = createCanvas(W, H);
@@ -133,9 +134,11 @@ function* film() {
   const steps = playSteps(demo.steps, {
     views: { feed: spec('feed'), detail: spec('detail') },
     ratio: W / 405,
-    visit({ point, host }) {
-      const p = host.view.toLogical(point);
-      tap = { at: frame / FPS + 0.06, x: (p.x * W) / 405, y: (p.y * W) / 405 };
+    visit({ step, target, point, host }) {
+      // 非大片按钮把触点微移到右侧空白区，避免遮住按钮文字；until 模式同帧触发，不延迟 60ms
+      const shown = target.loose ? point : { x: Math.min(target.x + target.width - 36, point.x + target.width * 0.25), y: point.y };
+      const p = host.view.toLogical(shown);
+      tap = { at: frame / FPS + (step.until ? 0 : 0.06), x: (p.x * W) / 405, y: (p.y * W) / 405 };
     },
   });
   for (const { stage, host, held } of steps) {
@@ -167,9 +170,10 @@ function* film() {
   }
 }
 
-/** 把记下的音效和背景音乐混成一条，不够响就整体提到 -3 dB 左右。 */
-function soundtrack(seconds, file) {
-  const mix = new Float32Array(Math.ceil(seconds * RATE) * 2);
+/** 把记下的音效和（可选）背景音乐混成一条音轨，输出 48 kHz 立体声 WAV。 */
+function soundtrack(seconds, file, withMusic = true) {
+  const samples = Math.round(seconds * RATE);
+  const mix = new Float32Array(samples * 2);
   const decode = (from) => {
     const raw = ffmpeg(['-i', from, '-f', 'f32le', '-ac', '2', '-ar', String(RATE), 'pipe:1']);
     return new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length - (raw.length % 8)));
@@ -180,18 +184,20 @@ function soundtrack(seconds, file) {
     const at = Math.round(cue.at * RATE) * 2;
     for (let i = 0; i < pcm.length && at + i < mix.length; i += 1) mix[at + i] += pcm[i] * cue.volume;
   }
-  if (script.music) {
+  const hasMusic = withMusic && Boolean(script.music);
+  if (hasMusic) {
     const pcm = decode(path.join(ROOT, 'promo', script.music));
     const fade = RATE * 2 * 1.2;
     for (let i = 0; i < mix.length && pcm.length; i += 1) mix[i] += pcm[i % pcm.length] * script.musicVolume * Math.min(1, (mix.length - i) / fade);
   }
   let peak = 0;
   for (const v of mix) peak = Math.max(peak, Math.abs(v));
-  const gain = peak ? 0.7 / peak : 0;
+  const gain = peak ? (hasMusic ? Math.min(1, 0.85 / peak) : 0.7 / peak) : 0;
   for (let i = 0; i < mix.length; i += 1) mix[i] *= gain;
   const raw = `${file}.raw`;
   fs.writeFileSync(raw, Buffer.from(mix.buffer));
-  ffmpeg(['-f', 'f32le', '-ac', '2', '-ar', String(RATE), '-i', raw, file]);
+  const filters = hasMusic && peak ? ['-af', `loudnorm=I=-14:TP=-1.5:LRA=9,apad,atrim=end_sample=${samples}`] : [];
+  ffmpeg(['-f', 'f32le', '-ac', '2', '-ar', String(RATE), '-i', raw, ...filters, file]);
   fs.rmSync(raw);
 }
 
@@ -231,10 +237,19 @@ console.log(`关键帧：promo/out/frames.png（全长 ${(frame / FPS).toFixed(1
 if (encoder) {
   encoder.stdin.end();
   await encoded;
+  const mux = (wav, target) =>
+    ffmpeg(['-i', silent, '-i', wav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movie_timescale', '48000', '-movflags', '+faststart', target]);
   const sound = path.join(out, 'sound.wav');
-  soundtrack(frame / FPS, sound);
-  ffmpeg(['-i', silent, '-i', sound, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', path.join(out, 'promo.mp4')]);
-  fs.rmSync(silent);
+  soundtrack(frame / FPS, sound, true);
+  mux(sound, path.join(out, 'promo.mp4'));
   fs.rmSync(sound);
   console.log('成片：promo/out/promo.mp4');
+  if (script.music) {
+    const dry = path.join(out, 'sound-nomusic.wav');
+    soundtrack(frame / FPS, dry, false);
+    mux(dry, path.join(out, 'promo-NoMusic.mp4'));
+    fs.rmSync(dry);
+    console.log('无配乐版：promo/out/promo-NoMusic.mp4');
+  }
+  fs.rmSync(silent);
 }

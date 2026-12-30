@@ -19,7 +19,7 @@ const packed = fs.statSync(path.join(ROOT, zip)).mtimeMs;
 const newer = fs
   .readdirSync(path.join(ROOT, 'app'), { recursive: true })
   .map(String)
-  .filter((f) => !/^(fonts|\.)/.test(f) && fs.statSync(path.join(ROOT, 'app', f)).isFile())
+  .filter((f) => !/^(fonts[\\/]|(.*[\\/])?\.)/.test(f) && fs.statSync(path.join(ROOT, 'app', f)).isFile())
   .find((f) => fs.statSync(path.join(ROOT, 'app', f)).mtimeMs > packed);
 if (newer) {
   console.error(`app/${newer} 在打包之后又改过，先运行 npm run build`);
