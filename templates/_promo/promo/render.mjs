@@ -196,7 +196,8 @@ function soundtrack(seconds, file, withMusic = true) {
   for (let i = 0; i < mix.length; i += 1) mix[i] *= gain;
   const raw = `${file}.raw`;
   fs.writeFileSync(raw, Buffer.from(mix.buffer));
-  const filters = hasMusic && peak ? ['-af', `loudnorm=I=-14:TP=-1.5:LRA=9,apad,atrim=end_sample=${samples}`] : [];
+  // loudnorm 会把采样率提到 192 kHz，要先转回来，否则后面按采样数截断会把片子截短
+  const filters = hasMusic && peak ? ['-af', `loudnorm=I=-14:TP=-1.5:LRA=9,aresample=${RATE},apad,atrim=end_sample=${samples}`] : [];
   ffmpeg(['-f', 'f32le', '-ac', '2', '-ar', String(RATE), '-i', raw, ...filters, file]);
   fs.rmSync(raw);
 }

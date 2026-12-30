@@ -10,7 +10,9 @@ import { promisify } from 'node:util';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'create-openplay-pack-'));
-const sh = (command, cwd = temp) => promisify(exec)(command, { cwd, maxBuffer: 32 << 20 });
+// 在测试里再跑 node --test 时，Node 看到这个变量会跳过全部用例并报成功，所以要去掉
+const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+const sh = (command, cwd = temp) => promisify(exec)(command, { cwd, env, maxBuffer: 32 << 20 });
 let cli = '';
 
 before(async () => {
@@ -32,7 +34,8 @@ test('三套模板从安装包生成后都能通过单测和看图', async () =>
   await Promise.all(
     names.map(async (name) => {
       const root = path.join(temp, name);
-      await sh('npm test', root);
+      const { stdout } = await sh('npm test', root);
+      assert.match(stdout, /^. pass [1-9]/m, `${name} 的单测没有真的跑起来`);
       await sh('npm run look', root);
       for (const file of ['cover.png', 'build/look.png', 'app/fonts/sans.ttf']) assert.ok(fs.statSync(path.join(root, file)).size > 5000, `${name} 的 ${file}`);
     }),
