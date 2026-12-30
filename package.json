@@ -1,6 +1,6 @@
 {
   "name": "create-openplay",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "一条命令生成能打包、能自检、AI Agent 看得懂的抖音小站 Canvas 2D 工程（社区项目，非官方）",
   "keywords": ["抖音小站", "互动内容", "openplay", "canvas", "scaffold", "create", "agent-skill"],
   "license": "MIT",
