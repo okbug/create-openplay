@@ -16,7 +16,7 @@ try {
   if (!data?.ok) throw new Error(text);
   const official = new Set(walk(path.join(temp, 'ref')).filter((f) => /\.(js|html|json)$/.test(f)).flatMap(lines));
   let bad = 0;
-  for (const file of walk(templates).filter((f) => /\.(m?js|html|json)$/.test(f))) {
+  for (const file of walk(templates).filter((f) => /\.(m?js|ts|html|json)$/.test(f))) {
     const own = lines(file);
     const same = own.filter((l) => official.has(l));
     const share = own.length ? same.length / own.length : 0;

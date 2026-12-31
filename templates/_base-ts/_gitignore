@@ -1,0 +1,15 @@
+.DS_Store
+node_modules/
+build/
+promo/out/
+*.zip
+# 由 tsc 从 src/ 编译到 app/ 的产物
+app/*.js
+app/scenes/*.js
+# 官方 SDK 归抖音所有，用 npm run sync-sdk 从本机官方 CLI 取，不要提交到公开仓库
+app/douyin-interact-bridge-sdk.js
+app/.dy/
+# 官方 CLI 的产物和上传记录，别删：重新上传同一作品要用
+.douyin-interact-bridge-cli/
+# 由 npm run fonts 生成
+app/fonts/*.ttf

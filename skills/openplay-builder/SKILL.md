@@ -14,14 +14,14 @@ npm create openplay@latest <slug> -- --template <tap-arcade|scene-find|choice-st
 cd <slug> && npm install && npm run fonts:setup
 ```
 
-- `npm create openplay@latest -- --help` lists the templates and options. Add `--promo` for the video module, `--json` for machine-readable output.
+- `npm create openplay@latest -- --help` lists the templates and options. Projects default to TypeScript (`src/*.ts` -> `app/*.js`); pass `--js` (or `<template>-js`) for zero-build JavaScript, `--promo` for the video module, `--json` for machine-readable output.
 - Exit code 3 means a local tool is missing. The project is still created; follow the printed command.
 
 ## Workflow
 
 1. Pick the closest template and scaffold with the CLI. Never hand-write the boilerplate.
 2. Read the project's `AGENTS.md`. Its hard rules always apply.
-3. Write rules and text in `app/rules.js` (no canvas), drawing and input in `app/stage.js`.
+3. Write rules and text in `src/rules.ts` (or `app/rules.js` for `--js`, no canvas), drawing and input in `src/stage.ts` (or `app/stage.js`).
 4. Make one full round playable: start, finish, a result card that makes sense as a screenshot, replay.
 5. Update `tools/plan.mjs` so the contact sheet and self-tests cover the new gameplay.
 6. Run `npm run build`, then open `build/look.png` and `cover.png` and look at every viewport. The script catches small, covered and overlapping buttons; it cannot judge text over artwork.

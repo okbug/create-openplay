@@ -21,23 +21,36 @@ before(async () => {
   assert.ok(info.size < 200_000, `安装包有 ${info.size} 字节，超过 200 KB`);
   fs.writeFileSync(path.join(temp, 'package.json'), '{"private":true}');
   await sh(`npm install --no-audit --no-fund "./${info.filename}"`);
-  cli = path.join(temp, 'node_modules/create-openplay/bin/cli.mjs');
+  cli = path.join(temp, 'node_modules/create-openplay/dist/cli.js');
 });
 after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
-test('三套模板从安装包生成后都能通过单测和看图', async () => {
-  const names = ['tap-arcade', 'scene-find', 'choice-story'];
-  for (const name of names) await sh(`node "${cli}" ${name} --template ${name} --title "测试作品" --promo --json`);
-  await sh('npm install --no-audit --no-fund', path.join(temp, names[0]));
-  await sh('npm run fonts:setup', path.join(temp, names[0]));
-  for (const name of names.slice(1)) fs.cpSync(path.join(temp, names[0], 'node_modules'), path.join(temp, name, 'node_modules'), { recursive: true, verbatimSymlinks: true });
+test('三套 JS 模板和三套 TS 模板从安装包生成后都能通过类型检查、单测和看图', async () => {
+  const base = ['tap-arcade', 'scene-find', 'choice-story'];
+  const jsDirs = base.map((name) => ({ dir: name, template: name, ts: false }));
+  const tsDirs = base.map((name) => ({ dir: `${name}-ts`, template: name, ts: true }));
+  for (const item of [...jsDirs, ...tsDirs]) {
+    const extra = item.ts ? '' : '--js';
+    await sh(`node "${cli}" ${item.dir} --template ${item.template} ${extra} --title "测试作品" --promo --json`);
+  }
+  // TS 工程包含 typescript + JS 所需的全部 devDependencies，装一次后复用 node_modules 提速
+  await sh('npm install --no-audit --no-fund', path.join(temp, tsDirs[0].dir));
+  await sh('npm run fonts:setup', path.join(temp, tsDirs[0].dir));
+  for (const item of [...jsDirs, ...tsDirs.slice(1)]) {
+    fs.cpSync(path.join(temp, tsDirs[0].dir, 'node_modules'), path.join(temp, item.dir, 'node_modules'), {
+      recursive: true,
+      verbatimSymlinks: true,
+    });
+  }
   await Promise.all(
-    names.map(async (name) => {
-      const root = path.join(temp, name);
+    [...jsDirs, ...tsDirs].map(async ({ dir, ts }) => {
+      const root = path.join(temp, dir);
+      if (ts) await sh('npm run typecheck', root);
       const { stdout } = await sh('npm test', root);
-      assert.match(stdout, /^. pass [1-9]/m, `${name} 的单测没有真的跑起来`);
+      assert.match(stdout, /^. pass [1-9]/m, `${dir} 的单测没有真的跑起来`);
       await sh('npm run look', root);
-      for (const file of ['cover.png', 'build/look.png', 'app/fonts/sans.ttf']) assert.ok(fs.statSync(path.join(root, file)).size > 5000, `${name} 的 ${file}`);
+      const must = ['cover.png', 'build/look.png', 'app/fonts/sans.ttf', ...(ts ? ['app/main.js', 'app/scenes/detail.js'] : [])];
+      for (const file of must) assert.ok(fs.statSync(path.join(root, file)).size > (file.endsWith('.js') ? 50 : 5000), `${dir} 的 ${file}`);
     }),
   );
 });
